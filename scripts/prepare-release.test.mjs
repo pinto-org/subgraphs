@@ -145,3 +145,22 @@ test("post-cut helpers start at their receipt block and Auto Convert starts at t
     }
   }
 });
+
+test("checked-in Base mainnet Auto Convert release config validates and configures all three subgraphs", () => {
+  const release = JSON.parse(readFileSync("scripts/release.base-auto-convert.json", "utf8"));
+  validateRelease(release);
+  assert.equal(release.chainId, 8453);
+  assert.equal(release.upgradeBlock, 69998926);
+  assert.equal(release.boredWells.length, 3);
+  assert.equal(release.tractorHelpers.length, 1);
+  assert.equal(release.feeSettings.length, 1);
+  for (const project of ["beanstalk", "bean", "basin"]) {
+    const source = YAML.parse(readFileSync(`src/subgraphs/${project}/manifests/pinto.yaml`, "utf8"));
+    const prepared = configureManifest(source, release, project);
+    for (const ds of prepared.dataSources) {
+      assert.equal(ds.context.pintoUpgradeBlock.data, "69998926");
+      assert.equal(ds.context.pintoPriceAddress.data, release.priceAddress);
+      assert.equal(ds.context.pintoStable2Address.data, release.stable2Address);
+    }
+  }
+});

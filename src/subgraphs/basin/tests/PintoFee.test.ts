@@ -1,7 +1,9 @@
 import { Address, BigInt, ethereum } from "@graphprotocol/graph-ts";
 import { afterEach, assert, beforeEach, clearStore, describe, newMockEvent, test } from "matchstick-as/assembly/index";
 import { PintoFeeBurned } from "../generated/Basin-ABIs/PintoFeeWell";
+import { PintoFeeBurnWellTotal, PintoFeeBurnHourlySnapshot, PintoFeeBurnDailySnapshot } from "../generated/schema";
 import { handlePintoFeeBurned, handleSwap, handleShift } from "../src/handlers/WellHandler";
+import { dayFromTimestamp, hourFromTimestamp } from "../../../core/utils/Dates";
 import { BASIN_BLOCK, BEAN_ERC20, WETH } from "../../../core/constants/raw/BeanstalkEthConstants";
 import { initL1Version } from "./entity-mocking/MockVersion";
 import { mockL1TokenPrices } from "./entity-mocking/MockToken";
@@ -16,12 +18,17 @@ const OUTPUT = BigInt.fromString("100000000000000000");
 const FEE = BigInt.fromString("2500000");
 const START = [BigInt.fromString("50000000000"), BigInt.fromString("20000000000000000000")];
 
-function burn(amount: BigInt = FEE, address: Address = WELL): void {
+function burn(
+  amount: BigInt = FEE,
+  address: Address = WELL,
+  timestamp: BigInt = CURRENT_BLOCK_TIMESTAMP,
+  logIndex: i32 = 100
+): void {
   const e = changetype<PintoFeeBurned>(newMockEvent());
   e.address = address;
   e.block.number = BASIN_BLOCK;
-  e.block.timestamp = CURRENT_BLOCK_TIMESTAMP;
-  e.logIndex = BigInt.fromI32(100);
+  e.block.timestamp = timestamp;
+  e.logIndex = BigInt.fromI32(logIndex);
   e.parameters = [new ethereum.EventParam("amount", ethereum.Value.fromUnsignedBigInt(amount))];
   handlePintoFeeBurned(e);
 }
@@ -92,6 +99,55 @@ describe("Pinto fee reserves", () => {
   test("an arbitrary Well cannot emit the fee event into canonical accounting", () => {
     burn(FEE, Address.fromString("0x1111111111111111111111111111111111111111"));
     assert.entityCount("PintoFeeBurnRecord", 0);
+    assert.entityCount("PintoFeeBurnWellTotal", 0);
+    assert.entityCount("PintoFeeBurnHourlySnapshot", 0);
+    assert.entityCount("PintoFeeBurnDailySnapshot", 0);
     assert.bigIntEquals(loadWell(WELL).reserves[0], START[0]);
+  });
+
+  test("fee burns accumulate per-Well totals and hourly/daily snapshots across buckets", () => {
+    const t0 = BigInt.fromI32(1797206400); // exact UTC midnight
+    const t1 = t0.plus(BigInt.fromI32(600)); // same hour + day
+    const t2 = t0.plus(BigInt.fromI32(3600)); // next hour, same day
+    const t3 = t0.plus(BigInt.fromI32(86400)); // next day
+
+    const f1 = BigInt.fromString("1000000");
+    const f2 = BigInt.fromString("2500000");
+    const f3 = BigInt.fromString("4000000");
+    const f4 = BigInt.fromString("5000000");
+
+    burn(f1, WELL, t0, 101);
+    burn(f2, WELL, t1, 102);
+    burn(f3, WELL, t2, 103);
+    burn(f4, WELL, t3, 104);
+
+    assert.entityCount("PintoFeeBurnRecord", 4);
+    assert.entityCount("PintoFeeBurnWellTotal", 1);
+    assert.entityCount("PintoFeeBurnHourlySnapshot", 3);
+    assert.entityCount("PintoFeeBurnDailySnapshot", 2);
+
+    const total = PintoFeeBurnWellTotal.load(WELL)!;
+    assert.bigIntEquals(total.cumulativeBurned, f1.plus(f2).plus(f3).plus(f4));
+    assert.i32Equals(total.burnCount, 4);
+
+    const h0 = PintoFeeBurnHourlySnapshot.load(WELL.toHexString() + "-" + hourFromTimestamp(t0).toString())!;
+    assert.bigIntEquals(h0.deltaBurned, f1.plus(f2));
+    assert.bigIntEquals(h0.cumulativeBurned, f1.plus(f2));
+    assert.i32Equals(h0.burnCount, 2);
+
+    const h1 = PintoFeeBurnHourlySnapshot.load(WELL.toHexString() + "-" + hourFromTimestamp(t2).toString())!;
+    assert.bigIntEquals(h1.deltaBurned, f3);
+    assert.bigIntEquals(h1.cumulativeBurned, f1.plus(f2).plus(f3));
+    assert.i32Equals(h1.burnCount, 1);
+
+    const d0 = PintoFeeBurnDailySnapshot.load(WELL.toHexString() + "-" + dayFromTimestamp(t0).toString())!;
+    assert.bigIntEquals(d0.deltaBurned, f1.plus(f2).plus(f3));
+    assert.bigIntEquals(d0.cumulativeBurned, f1.plus(f2).plus(f3));
+    assert.i32Equals(d0.burnCount, 3);
+
+    const d1 = PintoFeeBurnDailySnapshot.load(WELL.toHexString() + "-" + dayFromTimestamp(t3).toString())!;
+    assert.bigIntEquals(d1.deltaBurned, f4);
+    assert.bigIntEquals(d1.cumulativeBurned, f1.plus(f2).plus(f3).plus(f4));
+    assert.i32Equals(d1.burnCount, 1);
   });
 });

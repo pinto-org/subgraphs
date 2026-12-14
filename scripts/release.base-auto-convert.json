@@ -1,0 +1,32 @@
+{
+  "chainId": 8453,
+  "upgradeBlock": 69998926,
+  "priceAddress": "0x38675f7ea2416f3214c4a83215d11ebdb0230838",
+  "stable2Address": "0xdea2f49b2db14c1bc30685529ff09251ef342397",
+  "boredWells": [
+    {
+      "proxy": "0x3e1133ac082716ddc3114bbefeed8b1731ea9cb1",
+      "implementation": "0x62480de09c50e953f0c062b792e323216cf85d24"
+    },
+    {
+      "proxy": "0x3e111115a82df6190e36adf0d552880663a4dbf1",
+      "implementation": "0xd3b42ec42218619ee6081eca2d81a2dd487216f5"
+    },
+    {
+      "proxy": "0x3e11226fe3d85142b734abce6e58918d5828d1b4",
+      "implementation": "0xf9896dce7de3e9229562544b5b9556c0807c1183"
+    }
+  ],
+  "tractorHelpers": [
+    {
+      "address": "0xfcddc8ec247b966a7c10fee6ef11954524722f2f",
+      "startBlock": 69649661
+    }
+  ],
+  "feeSettings": [
+    {
+      "address": "0x3910e6dbcda04671c72ed647a0844bb4af28b625",
+      "startBlock": 69649320
+    }
+  ]
+}
