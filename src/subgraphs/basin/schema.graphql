@@ -338,6 +338,35 @@ type PintoFeeBurnRecord @entity(immutable: true) {
   timestamp: BigInt!
 }
 
+type PintoFeeBurnWellTotal @entity(immutable: false) {
+  id: Bytes!
+  well: Well!
+  cumulativeBurned: BigInt!
+  burnCount: Int!
+  lastUpdatedBlock: BigInt!
+  lastUpdatedTimestamp: BigInt!
+}
+
+type PintoFeeBurnHourlySnapshot @entity(immutable: false) {
+  id: ID!
+  well: Well!
+  hour: Int!
+  timestamp: BigInt!
+  deltaBurned: BigInt!
+  cumulativeBurned: BigInt!
+  burnCount: Int!
+}
+
+type PintoFeeBurnDailySnapshot @entity(immutable: false) {
+  id: ID!
+  well: Well!
+  day: Int!
+  timestamp: BigInt!
+  deltaBurned: BigInt!
+  cumulativeBurned: BigInt!
+  burnCount: Int!
+}
+
 type Well @entity {
   "Well address. For upgradeable wells, this is the proxy address."
   id: Bytes!

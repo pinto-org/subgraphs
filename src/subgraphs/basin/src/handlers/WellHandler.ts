@@ -14,7 +14,14 @@ import { SwapInfo } from "../utils/Volume";
 import { toAddress } from "../../../../core/utils/Bytes";
 import { finalTradeProcessing, liquidity, swap } from "../utils/Exchange";
 import { PintoFeeBurned, PintoTradingFlowInvalidated } from "../../generated/Basin-ABIs/PintoFeeWell";
-import { PintoFeeBurnRecord, PintoCanonicalFeeWell, PintoTradingFlowInvalidationRecord } from "../../generated/schema";
+import {
+  PintoFeeBurnRecord,
+  PintoFeeBurnWellTotal,
+  PintoFeeBurnHourlySnapshot,
+  PintoFeeBurnDailySnapshot,
+  PintoCanonicalFeeWell,
+  PintoTradingFlowInvalidationRecord
+} from "../../generated/schema";
 import { getProtocolToken, getWhitelistedWells } from "../../../../core/constants/RuntimeConstants";
 import { v } from "../utils/constants/Version";
 import { ZERO_BI } from "../../../../core/utils/Decimals";
@@ -32,6 +39,55 @@ export function handlePintoFeeBurned(event: PintoFeeBurned): void {
   row.blockNumber = event.block.number;
   row.timestamp = event.block.timestamp;
   row.save();
+
+  let total = PintoFeeBurnWellTotal.load(event.address);
+  if (total == null) {
+    total = new PintoFeeBurnWellTotal(event.address);
+    total.well = event.address;
+    total.cumulativeBurned = ZERO_BI;
+    total.burnCount = 0;
+  }
+  total.cumulativeBurned = total.cumulativeBurned.plus(event.params.amount);
+  total.burnCount = total.burnCount + 1;
+  total.lastUpdatedBlock = event.block.number;
+  total.lastUpdatedTimestamp = event.block.timestamp;
+  total.save();
+
+  const hourSec = BigInt.fromI32(3600);
+  const hourBucket = event.block.timestamp.div(hourSec);
+  const hour = hourBucket.toI32();
+  const hourlyId = event.address.toHexString() + "-" + hourBucket.toString();
+  let hourly = PintoFeeBurnHourlySnapshot.load(hourlyId);
+  if (hourly == null) {
+    hourly = new PintoFeeBurnHourlySnapshot(hourlyId);
+    hourly.well = event.address;
+    hourly.hour = hour;
+    hourly.timestamp = hourBucket.times(hourSec);
+    hourly.deltaBurned = ZERO_BI;
+    hourly.burnCount = 0;
+  }
+  hourly.deltaBurned = hourly.deltaBurned.plus(event.params.amount);
+  hourly.cumulativeBurned = total.cumulativeBurned;
+  hourly.burnCount = hourly.burnCount + 1;
+  hourly.save();
+
+  const daySec = BigInt.fromI32(86400);
+  const dayBucket = event.block.timestamp.div(daySec);
+  const day = dayBucket.toI32();
+  const dailyId = event.address.toHexString() + "-" + dayBucket.toString();
+  let daily = PintoFeeBurnDailySnapshot.load(dailyId);
+  if (daily == null) {
+    daily = new PintoFeeBurnDailySnapshot(dailyId);
+    daily.well = event.address;
+    daily.day = day;
+    daily.timestamp = dayBucket.times(daySec);
+    daily.deltaBurned = ZERO_BI;
+    daily.burnCount = 0;
+  }
+  daily.deltaBurned = daily.deltaBurned.plus(event.params.amount);
+  daily.cumulativeBurned = total.cumulativeBurned;
+  daily.burnCount = daily.burnCount + 1;
+  daily.save();
   const well = loadWell(event.address);
   const index = well.tokens.indexOf(getProtocolToken(v(), event.block.number));
   assert(index >= 0, "Pinto fee event on a non-Pinto Well");
