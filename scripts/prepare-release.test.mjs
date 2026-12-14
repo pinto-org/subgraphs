@@ -151,16 +151,51 @@ test("checked-in Base mainnet Auto Convert release config validates and configur
   validateRelease(release);
   assert.equal(release.chainId, 8453);
   assert.equal(release.upgradeBlock, 69998926);
-  assert.equal(release.boredWells.length, 3);
-  assert.equal(release.tractorHelpers.length, 1);
-  assert.equal(release.feeSettings.length, 1);
+  assert.equal(release.priceAddress, "0x38675f7ea2416f3214c4a83215d11ebdb0230838");
+  assert.equal(release.stable2Address, "0xdea2f49b2db14c1bc30685529ff09251ef342397");
+  assert.deepEqual(release.boredWells, [
+    {
+      proxy: "0x3e1133ac082716ddc3114bbefeed8b1731ea9cb1",
+      implementation: "0x62480de09c50e953f0c062b792e323216cf85d24"
+    },
+    {
+      proxy: "0x3e111115a82df6190e36adf0d552880663a4dbf1",
+      implementation: "0xd3b42ec42218619ee6081eca2d81a2dd487216f5"
+    },
+    {
+      proxy: "0x3e11226fe3d85142b734abce6e58918d5828d1b4",
+      implementation: "0xf9896dce7de3e9229562544b5b9556c0807c1183"
+    }
+  ]);
+  assert.deepEqual(release.tractorHelpers, [
+    { address: "0xfcddc8ec247b966a7c10fee6ef11954524722f2f", startBlock: 69649661 }
+  ]);
+  assert.deepEqual(release.feeSettings, [
+    { address: "0x3910e6dbcda04671c72ed647a0844bb4af28b625", startBlock: 69649320 }
+  ]);
+
+  const expectedBoredWells = [
+    "0x62480de09c50e953f0c062b792e323216cf85d24=0x3e1133ac082716ddc3114bbefeed8b1731ea9cb1",
+    "0xd3b42ec42218619ee6081eca2d81a2dd487216f5=0x3e111115a82df6190e36adf0d552880663a4dbf1",
+    "0xf9896dce7de3e9229562544b5b9556c0807c1183=0x3e11226fe3d85142b734abce6e58918d5828d1b4"
+  ].join(",");
+
   for (const project of ["beanstalk", "bean", "basin"]) {
     const source = YAML.parse(readFileSync(`src/subgraphs/${project}/manifests/pinto.yaml`, "utf8"));
     const prepared = configureManifest(source, release, project);
     for (const ds of prepared.dataSources) {
       assert.equal(ds.context.pintoUpgradeBlock.data, "69998926");
-      assert.equal(ds.context.pintoPriceAddress.data, release.priceAddress);
-      assert.equal(ds.context.pintoStable2Address.data, release.stable2Address);
+      assert.equal(ds.context.pintoPriceAddress.data, "0x38675f7ea2416f3214c4a83215d11ebdb0230838");
+      assert.equal(ds.context.pintoStable2Address.data, "0xdea2f49b2db14c1bc30685529ff09251ef342397");
+      assert.equal(ds.context.pintoBoredWells.data, expectedBoredWells);
+    }
+    if (project === "beanstalk") {
+      const helper = prepared.dataSources.find((s) => s.name === "TractorHelpersAutoConvertRelease0");
+      assert.equal(helper.source.address, "0xfcddc8ec247b966a7c10fee6ef11954524722f2f");
+      assert.equal(helper.source.startBlock, 69649661);
+      const settings = prepared.dataSources.find((s) => s.name === "PintoFeeSettings0");
+      assert.equal(settings.source.address, "0x3910e6dbcda04671c72ed647a0844bb4af28b625");
+      assert.equal(settings.source.startBlock, 69649320);
     }
   }
 });

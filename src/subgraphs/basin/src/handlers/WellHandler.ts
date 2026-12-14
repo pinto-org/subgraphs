@@ -22,7 +22,6 @@ import {
   PintoCanonicalFeeWell,
   PintoTradingFlowInvalidationRecord
 } from "../../generated/schema";
-import { dayFromTimestamp, hourFromTimestamp } from "../../../../core/utils/Dates";
 import { getProtocolToken, getWhitelistedWells } from "../../../../core/constants/RuntimeConstants";
 import { v } from "../utils/constants/Version";
 import { ZERO_BI } from "../../../../core/utils/Decimals";
@@ -54,14 +53,16 @@ export function handlePintoFeeBurned(event: PintoFeeBurned): void {
   total.lastUpdatedTimestamp = event.block.timestamp;
   total.save();
 
-  const hour = hourFromTimestamp(event.block.timestamp);
-  const hourlyId = event.address.toHexString() + "-" + hour.toString();
+  const hourSec = BigInt.fromI32(3600);
+  const hourBucket = event.block.timestamp.div(hourSec);
+  const hour = hourBucket.toI32();
+  const hourlyId = event.address.toHexString() + "-" + hourBucket.toString();
   let hourly = PintoFeeBurnHourlySnapshot.load(hourlyId);
   if (hourly == null) {
     hourly = new PintoFeeBurnHourlySnapshot(hourlyId);
     hourly.well = event.address;
     hourly.hour = hour;
-    hourly.timestamp = BigInt.fromI32(hour).times(BigInt.fromI32(3600));
+    hourly.timestamp = hourBucket.times(hourSec);
     hourly.deltaBurned = ZERO_BI;
     hourly.burnCount = 0;
   }
@@ -70,14 +71,16 @@ export function handlePintoFeeBurned(event: PintoFeeBurned): void {
   hourly.burnCount = hourly.burnCount + 1;
   hourly.save();
 
-  const day = dayFromTimestamp(event.block.timestamp);
-  const dailyId = event.address.toHexString() + "-" + day.toString();
+  const daySec = BigInt.fromI32(86400);
+  const dayBucket = event.block.timestamp.div(daySec);
+  const day = dayBucket.toI32();
+  const dailyId = event.address.toHexString() + "-" + dayBucket.toString();
   let daily = PintoFeeBurnDailySnapshot.load(dailyId);
   if (daily == null) {
     daily = new PintoFeeBurnDailySnapshot(dailyId);
     daily.well = event.address;
     daily.day = day;
-    daily.timestamp = BigInt.fromI32(day).times(BigInt.fromI32(86400));
+    daily.timestamp = dayBucket.times(daySec);
     daily.deltaBurned = ZERO_BI;
     daily.burnCount = 0;
   }

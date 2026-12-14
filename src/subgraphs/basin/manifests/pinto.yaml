@@ -182,6 +182,11 @@ templates:
       language: wasm/assemblyscript
       entities:
         - Well
+        - PintoFeeBurnRecord
+        - PintoFeeBurnWellTotal
+        - PintoFeeBurnHourlySnapshot
+        - PintoFeeBurnDailySnapshot
+        - PintoTradingFlowInvalidationRecord
       abis:
         - name: PintoFeeWell
           file: ../../../core/abis/PintoFeeWell.json
