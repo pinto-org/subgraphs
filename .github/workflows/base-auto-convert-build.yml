@@ -7,7 +7,17 @@ permissions:
   contents: read
 jobs:
   release:
-    name: Prepare Base release
+    name: Verify IPFS for ${{ matrix.project }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: beanstalk
+            expected: QmfTBqLPqhCj2HgrSZbtU72YiRBAbemJUBf4DoX7A77Hr4
+          - project: bean
+            expected: QmW6Q49EgtQTsEwoSVJQmzrPZHhcVDxgj1eag71yteLiHS
+          - project: basin
+            expected: QmPT8JRUZknwxY5fGB9kMAUWXaCWBJutFbca935scMyWZs
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -27,22 +37,39 @@ jobs:
           mkdir -p .release-manifests
           node scripts/prepare-release.mjs scripts/release.base-auto-convert.json .release-manifests/base-auto-convert
           sha256sum .release-manifests/base-auto-convert/*
-      - name: Generate bindings and compile all three releases
+      - name: Pin the identical release for Ormi's Graph Network importer
+        env:
+          PROJECT: ${{ matrix.project }}
+          EXPECTED: ${{ matrix.expected }}
         run: |
           set -euo pipefail
-          for project in beanstalk bean basin; do
-            dir="src/subgraphs/$project"
-            node_modules/.bin/graph codegen --output-dir "$dir/generated" "$dir/manifests/codegen-abis.yaml"
-            node_modules/.bin/graph build --output-dir "$dir/build" ".release-manifests/base-auto-convert/$project.yaml"
-          done
-      - name: Upload compiled subgraphs to Ormi IPFS for import
+          dir="src/subgraphs/$PROJECT"
+          node_modules/.bin/graph codegen --output-dir "$dir/generated" "$dir/manifests/codegen-abis.yaml"
+          node_modules/.bin/graph build --ipfs https://api.thegraph.com/ipfs/api/v0 --output-dir "$dir/build" ".release-manifests/base-auto-convert/$PROJECT.yaml" 2>&1 | tee "$RUNNER_TEMP/build.log"
+          cid=$(grep 'Build completed:' "$RUNNER_TEMP/build.log" | grep -Eo 'Qm[1-9A-HJ-NP-Za-km-z]{44}' | tail -1)
+          test "$cid" = "$EXPECTED"
+          echo "$PROJECT $cid" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Read back and validate the compiled manifest
+        env:
+          PROJECT: ${{ matrix.project }}
+          EXPECTED: ${{ matrix.expected }}
         run: |
           set -euo pipefail
-          for project in beanstalk bean basin; do
-            echo "::group::Upload $project"
-            node_modules/.bin/graph build --ipfs https://api.subgraph.ormilabs.com/ipfs --output-dir "src/subgraphs/$project/build" ".release-manifests/base-auto-convert/$project.yaml" 2>&1 | tee "$RUNNER_TEMP/$project.log"
-            cid=$(grep 'Build completed:' "$RUNNER_TEMP/$project.log" | grep -Eo 'Qm[1-9A-HJ-NP-Za-km-z]{44}' | tail -1)
-            test "${#cid}" -eq 46
-            echo "::endgroup::"
-            echo "$project $cid" | tee -a "$GITHUB_STEP_SUMMARY"
-          done
+          curl --fail --silent --show-error --max-time 45 --retry 2 -X POST "https://api.thegraph.com/ipfs/api/v0/cat?arg=$EXPECTED" > deployed.yaml
+          node --input-type=module <<'JS'
+          import YAML from 'yaml';
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const manifest = YAML.parse(fs.readFileSync('deployed.yaml','utf8'));
+          const source = YAML.parse(fs.readFileSync('.release-manifests/base-auto-convert/'+process.env.PROJECT+'.yaml','utf8'));
+          assert.equal(manifest.dataSources.length,source.dataSources.length);
+          assert.equal(manifest.graft,undefined);
+          for (const [i,ds] of manifest.dataSources.entries()) {
+            assert.equal(ds.network,'base');
+            assert.equal(ds.source.startBlock,source.dataSources[i].source.startBlock);
+            assert.equal(String(ds.context.pintoUpgradeBlock.data),'69998926');
+            assert.match(ds.mapping.file['/'],/^\/ipfs\/Qm/);
+          }
+          assert.match(manifest.schema.file['/'],/^\/ipfs\/Qm/);
+          console.log('Verified manifest',process.env.PROJECT,process.env.EXPECTED,manifest.dataSources.length,manifest.schema.file['/']);
+          JS
