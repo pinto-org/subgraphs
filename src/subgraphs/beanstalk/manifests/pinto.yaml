@@ -4,6 +4,205 @@ schema:
 indexerHints:
   prune: never
 dataSources:
+  # BEGIN AUTO CONVERT EVENT COVERAGE
+  - kind: ethereum/contract
+    name: AutoConvertEvents
+    network: base
+    source:
+      address: "0xD1A0D188E861ed9d15773a2F3574a2e94134bA8f"
+      abi: PintoAutoConvert
+      startBlock: 22622961
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      entities:
+        - AutoConvertActivatedRecord
+        - AutoConvertConfigurationVersionRecord
+        - AutoConvertConfiguredRecord
+        - AutoConvertDecisionRecord
+        - AutoConvertDurationsConfiguredRecord
+        - AutoConvertEndedRecord
+        - AutoConvertFeePolicyBoundRecord
+        - AutoConvertFlowAllowanceConfiguredRecord
+        - AutoConvertFlowEnabledRecord
+        - AutoConvertFlowSampleRecord
+        - AutoConvertFlowStateRecord
+        - AutoConvertFlowWindowUpdatedRecord
+        - AutoConvertLaunchCreditAppliedRecord
+        - AutoConvertMinPositionValueAppliedRecord
+        - AutoConvertMinPositionValueConfiguredRecord
+        - AutoConvertOutflowMultiplierConfiguredRecord
+        - AutoConvertOutflowPauseChangedRecord
+        - AutoConvertParametersRecord
+        - AutoConvertPauseChangedRecord
+        - AutoConvertPositionFloorReleasedRecord
+        - AutoConvertPositionFloorSetRecord
+        - AutoConvertPricePolicyConfiguredRecord
+        - AutoConvertPriorityProgressRecord
+        - AutoConvertResetPauseClearedByCompletionRecord
+        - AutoConvertResetPauseDurationConfiguredRecord
+        - AutoConvertResetPauseExpiredRecord
+        - AutoConvertResetPauseStartedRecord
+        - AutoConvertResetPauseUpdatedRecord
+        - AutoConvertResetPolicyConfiguredRecord
+        - AutoConvertScheduleDeferredRecord
+        - AutoConvertScheduleResetRecord
+        - AutoConvertScheduleStartedRecord
+        - AutoConvertWaitingPolicyConfiguredRecord
+        - AutoConvertWellOracleRecord
+        - AutoConvertWellPolicyRecord
+        - AutoConvertWhitelistChangedRecord
+        - DepositGrownStalkAdjustmentRecord
+        - OrderedDepositBackfillOperatorSetRecord
+        - OrderedDepositInsertedRecord
+        - OrderedDepositMigrationVerifiedRecord
+        - OrderedDepositRemovedRecord
+        - OrderedDepositsEnabledRecord
+        - SiloDepositsRedeemedRecord
+        - SiloDepositsRedeemedToPairedTokenRecord
+        - SiloPintoDepositsSwappedRecord
+        - SiloRedemptionEmaConfiguredRecord
+        - SiloRedemptionEmaUpdatedRecord
+        - SiloRedemptionInitializedRecord
+        - SiloRedemptionWellEnabledRecord
+        - AutoConvertProgram
+        - AutoConvertController
+        - AutoConvertWellState
+        - DepositGrownStalkState
+        - SiloRedemptionPolicyState
+        - OrderedDepositMigrationState
+      abis:
+        - name: PintoAutoConvert
+          file: ../../../core/abis/Beanstalk/Pinto-AutoConvert.json
+      eventHandlers:
+        - event: AutoConvertActivated(indexed uint32,indexed uint32)
+          handler: handleAutoConvertActivated
+        - event: AutoConvertConfigurationVersion(indexed uint32,uint32)
+          handler: handleAutoConvertConfigurationVersion
+        - event: AutoConvertConfigured(indexed uint32,indexed uint32,address[])
+          handler: handleAutoConvertConfigured
+        - event: AutoConvertDecision(indexed uint32,indexed uint32,uint32,uint8,uint8,address,uint256,uint256,bytes4,uint256)
+          handler: handleAutoConvertDecision
+        - event: AutoConvertDurationsConfigured(uint16[144])
+          handler: handleAutoConvertDurationsConfigured
+        - event: AutoConvertEnded(indexed uint32,uint256)
+          handler: handleAutoConvertEnded
+        - event: AutoConvertFeePolicyBound(indexed address,indexed address,uint256,uint256)
+          handler: handleAutoConvertFeePolicyBound
+        - event: AutoConvertFlowAllowanceConfigured(uint256,uint256,uint256)
+          handler: handleAutoConvertFlowAllowanceConfigured
+        - event: AutoConvertFlowEnabled(uint8)
+          handler: handleAutoConvertFlowEnabled
+        - event: AutoConvertFlowSample(indexed uint32,indexed address,uint40,int256,uint256,uint256,int256)
+          handler: handleAutoConvertFlowSample
+        - event: AutoConvertFlowState(indexed uint32,indexed uint32,uint32,uint8,(uint256,uint256,bool,bool,bool,uint256,uint256,bool,uint8,uint256,uint256,bool,uint256,uint256))
+          handler: handleAutoConvertFlowState
+        - event: AutoConvertFlowWindowUpdated(uint40,uint40,int256,int256,bool)
+          handler: handleAutoConvertFlowWindowUpdated
+        - event: AutoConvertLaunchCreditApplied(indexed uint32,uint256,uint256)
+          handler: handleAutoConvertLaunchCreditApplied
+        - event: AutoConvertMinPositionValueApplied(uint256,indexed uint32)
+          handler: handleAutoConvertMinPositionValueApplied
+        - event: AutoConvertMinPositionValueConfigured(uint256)
+          handler: handleAutoConvertMinPositionValueConfigured
+        - event: AutoConvertOutflowMultiplierConfigured(uint32,uint32)
+          handler: handleAutoConvertOutflowMultiplierConfigured
+        - event: AutoConvertOutflowPauseChanged(indexed uint32,bool,uint256,uint256)
+          handler: handleAutoConvertOutflowPauseChanged
+        - event: AutoConvertParameters(indexed uint32,indexed uint32)
+          handler: handleAutoConvertParameters
+        - event: AutoConvertPauseChanged(indexed uint32,bool)
+          handler: handleAutoConvertPauseChanged
+        - event: AutoConvertPositionFloorReleased(indexed uint32,indexed address,indexed uint32,uint256,uint256)
+          handler: handleAutoConvertPositionFloorReleased
+        - event: AutoConvertPositionFloorSet(indexed uint32,indexed address,indexed uint32,uint256,uint256,bool)
+          handler: handleAutoConvertPositionFloorSet
+        - event: AutoConvertPricePolicyConfigured(uint16,uint16)
+          handler: handleAutoConvertPricePolicyConfigured
+        - event: AutoConvertPriorityProgress(indexed uint32,indexed address,bool,bytes32,address,int96,uint256,bool)
+          handler: handleAutoConvertPriorityProgress
+        - event: AutoConvertResetPauseClearedByCompletion(indexed uint32,uint40)
+          handler: handleAutoConvertResetPauseClearedByCompletion
+        - event: AutoConvertResetPauseDurationConfigured(indexed uint32,uint32)
+          handler: handleAutoConvertResetPauseDurationConfigured
+        - event: AutoConvertResetPauseExpired(indexed uint32,uint40)
+          handler: handleAutoConvertResetPauseExpired
+        - event: AutoConvertResetPauseStarted(indexed uint32,indexed uint32,uint40,uint40,uint40)
+          handler: handleAutoConvertResetPauseStarted
+        - event: AutoConvertResetPauseUpdated(indexed uint32,uint40,uint40)
+          handler: handleAutoConvertResetPauseUpdated
+        - event: AutoConvertResetPolicyConfigured(indexed uint32,uint16)
+          handler: handleAutoConvertResetPolicyConfigured
+        - event: AutoConvertScheduleDeferred(indexed uint32,indexed uint32,uint8)
+          handler: handleAutoConvertScheduleDeferred
+        - event: AutoConvertScheduleReset(indexed uint32,indexed uint32,uint256,uint256,uint256,uint256,uint16)
+          handler: handleAutoConvertScheduleReset
+        - event: AutoConvertScheduleStarted(indexed uint32,indexed uint32,uint256,uint256,uint256)
+          handler: handleAutoConvertScheduleStarted
+        - event: AutoConvertWaitingPolicyConfigured(uint16[4][4],uint16)
+          handler: handleAutoConvertWaitingPolicyConfigured
+        - event: AutoConvertWellOracle(indexed uint32,indexed uint32,indexed address,bool,int256,uint256,(uint8,uint256,uint256,uint256))
+          handler: handleAutoConvertWellOracle
+        - event: AutoConvertWellPolicy(indexed uint32,indexed uint32,indexed address,uint256,uint256,bytes32)
+          handler: handleAutoConvertWellPolicy
+        - event: AutoConvertWhitelistChanged(indexed address,uint32)
+          handler: handleAutoConvertWhitelistChanged
+        - event: DepositGrownStalkAdjustment(indexed address,indexed uint256,int256)
+          handler: handleDepositGrownStalkAdjustment
+        - event: OrderedDepositBackfillOperatorSet(indexed address,indexed address)
+          handler: handleOrderedDepositBackfillOperatorSet
+        - event: OrderedDepositInserted(indexed address,indexed bytes32,indexed address,int96,bytes32,bytes32)
+          handler: handleOrderedDepositInserted
+        - event: OrderedDepositMigrationVerified(indexed address,indexed bytes32)
+          handler: handleOrderedDepositMigrationVerified
+        - event: OrderedDepositRemoved(indexed address,indexed bytes32)
+          handler: handleOrderedDepositRemoved
+        - event: OrderedDepositsEnabled(indexed address)
+          handler: handleOrderedDepositsEnabled
+        - event: SiloDepositsRedeemed(indexed address,indexed address,uint256,uint256,uint8)
+          handler: handleSiloDepositsRedeemed
+        - event: SiloDepositsRedeemedToPairedToken(indexed address,indexed address,indexed address,uint256,uint256,uint8)
+          handler: handleSiloDepositsRedeemedToPairedToken
+        - event: SiloPintoDepositsSwapped(indexed address,indexed address,indexed address,uint256,uint256,uint8)
+          handler: handleSiloPintoDepositsSwapped
+        - event: SiloRedemptionEmaConfigured(uint16)
+          handler: handleSiloRedemptionEmaConfigured
+        - event: SiloRedemptionEmaUpdated(indexed uint32,uint128,uint16,uint96)
+          handler: handleSiloRedemptionEmaUpdated
+        - event: SiloRedemptionInitialized(uint96,uint32)
+          handler: handleSiloRedemptionInitialized
+        - event: SiloRedemptionWellEnabled(indexed address)
+          handler: handleSiloRedemptionWellEnabled
+      file: ../src/handlers/AutoConvertEventsHandler.ts
+  # END AUTO CONVERT EVENT COVERAGE
+  # Event-only additions are safe before activation: no new getters are called.
+  - kind: ethereum/contract
+    name: AutoConvert
+    network: base
+    source:
+      address: "0xD1A0D188E861ed9d15773a2F3574a2e94134bA8f"
+      abi: PintoAutoConvert
+      startBlock: 22622961
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      entities:
+        - AutoConvertBatchRecord
+        - AutoConvertPositionRecord
+        - AutoConvertWellRecord
+      abis:
+        - name: PintoAutoConvert
+          file: ../../../core/abis/Beanstalk/Pinto-AutoConvert.json
+      eventHandlers:
+        - event: AutoConvertBatch(indexed uint32,indexed uint32,uint256,uint256,address,uint256,(uint32,uint8,uint256,uint256,uint256,bool))
+          handler: handleAutoConvertBatch
+        - event: AutoConvertPosition(indexed uint32,indexed address,indexed address,int96,uint256,uint256,uint256)
+          handler: handleAutoConvertPosition
+        - event: AutoConvertWell(indexed uint32,indexed uint32,indexed address,uint256,uint256,uint256,(uint256,uint256,uint256,uint256,uint8))
+          handler: handleAutoConvertWell
+      file: ../src/handlers/AutoConvertHandler.ts
   ###
   # INITIALIZATION
   ###
@@ -17,7 +216,7 @@ dataSources:
       endBlock: 22622961 # Pintostalk Deployment
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - Version
@@ -39,7 +238,7 @@ dataSources:
       endBlock: 22622962 # Pintostalk Deployment + 1
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - Beanstalk
@@ -61,7 +260,7 @@ dataSources:
       endBlock: 27514420 # PI-6
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - Beanstalk
@@ -85,7 +284,7 @@ dataSources:
       startBlock: 22622961 # Pintostalk Deployment
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - Silo
@@ -133,7 +332,7 @@ dataSources:
       endBlock: 37196338 # PI-13 Deployment
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - Silo
@@ -156,7 +355,7 @@ dataSources:
       startBlock: 22622961 # Pintostalk Deployment
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - SeedGauge
@@ -195,7 +394,7 @@ dataSources:
       startBlock: 22622961 # Pintostalk Deployment
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - Field
@@ -227,7 +426,7 @@ dataSources:
       startBlock: 22948714 # PI-1
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - Field
@@ -250,7 +449,7 @@ dataSources:
       endBlock: 22948714 # PI-1
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - Field
@@ -275,7 +474,7 @@ dataSources:
       endBlock: 24504478 # PI-5
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - Field
@@ -300,7 +499,7 @@ dataSources:
       startBlock: 22622961 # Pintostalk Deployment
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - PodMarketplace
@@ -333,7 +532,7 @@ dataSources:
       startBlock: 22622961 # Pintostalk Deployment
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - Season
@@ -374,7 +573,7 @@ dataSources:
       endBlock: 24504478 # PI-5
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - Season
@@ -397,7 +596,7 @@ dataSources:
       startBlock: 27514420 # PI-6 Deployment
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - GenGauge
@@ -435,7 +634,7 @@ dataSources:
       startBlock: 22622961 # Pintostalk Deployment
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - Season
@@ -458,7 +657,7 @@ dataSources:
       startBlock: 27068608 # sPinto Deployment
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - WrappedSiloERC20
@@ -481,7 +680,7 @@ dataSources:
       startBlock: 29064231 # PI-8 Deployment
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - Tractor
@@ -501,7 +700,7 @@ dataSources:
       startBlock: 28930873 # SowV0 TractorHelpers deployment
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - Tractor
@@ -521,7 +720,7 @@ dataSources:
       startBlock: 36932817 # ConvertUpV0 TractorHelpers deployment
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.6
+      apiVersion: 0.0.7
       language: wasm/assemblyscript
       entities:
         - Tractor

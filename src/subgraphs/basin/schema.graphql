@@ -329,6 +329,44 @@ type BeanstalkDailySnapshot @entity {
   lastUpdateBlockNumber: BigInt!
 }
 
+type PintoFeeBurnRecord @entity(immutable: true) {
+  id: ID!
+  well: Well!
+  amount: BigInt!
+  transactionHash: Bytes!
+  blockNumber: BigInt!
+  timestamp: BigInt!
+}
+
+type PintoFeeBurnWellTotal @entity(immutable: false) {
+  id: Bytes!
+  well: Well!
+  cumulativeBurned: BigInt!
+  burnCount: Int!
+  lastUpdatedBlock: BigInt!
+  lastUpdatedTimestamp: BigInt!
+}
+
+type PintoFeeBurnHourlySnapshot @entity(immutable: false) {
+  id: ID!
+  well: Well!
+  hour: Int!
+  timestamp: BigInt!
+  deltaBurned: BigInt!
+  cumulativeBurned: BigInt!
+  burnCount: Int!
+}
+
+type PintoFeeBurnDailySnapshot @entity(immutable: false) {
+  id: ID!
+  well: Well!
+  day: Int!
+  timestamp: BigInt!
+  deltaBurned: BigInt!
+  cumulativeBurned: BigInt!
+  burnCount: Int!
+}
+
 type Well @entity {
   "Well address. For upgradeable wells, this is the proxy address."
   id: Bytes!
@@ -728,4 +766,22 @@ type ConvertCandidate @entity {
   addLiquidityTrade: Trade
   "The most recent remove liquidity Trade"
   removeLiquidityTrade: Trade
+}
+
+# Admission comes from protocol configuration, never a permissionless Well event.
+type PintoCanonicalFeeWell @entity(immutable: false) {
+  id: Bytes!
+  settings: Bytes!
+  boundFeeBps: BigInt!
+  boundFeeVersion: BigInt!
+}
+type PintoTradingFlowInvalidationRecord @entity(immutable: true) {
+  id: ID!
+  well: Bytes!
+  invalidity: BigInt!
+  reason: BigInt!
+  transactionHash: Bytes!
+  logIndex: BigInt!
+  blockNumber: BigInt!
+  timestamp: BigInt!
 }
