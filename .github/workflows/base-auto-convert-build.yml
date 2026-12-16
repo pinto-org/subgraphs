@@ -1,0 +1,48 @@
+name: Build Base Auto Convert subgraphs
+on:
+  push:
+    branches: [release/base-auto-convert-a375aef]
+    paths: [.github/workflows/base-auto-convert-build.yml]
+permissions:
+  contents: read
+jobs:
+  release:
+    name: Prepare Base release
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a375aef14778365af158cdfc31d0c3dd1fad46d7
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify release and prepare manifests
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "a375aef14778365af158cdfc31d0c3dd1fad46d7"
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --test scripts/prepare-release.test.mjs
+          mkdir -p .release-manifests
+          node scripts/prepare-release.mjs scripts/release.base-auto-convert.json .release-manifests/base-auto-convert
+          sha256sum .release-manifests/base-auto-convert/*
+      - name: Generate bindings and compile all three releases
+        run: |
+          set -euo pipefail
+          for project in beanstalk bean basin; do
+            dir="src/subgraphs/$project"
+            node_modules/.bin/graph codegen --output-dir "$dir/generated" "$dir/manifests/codegen-abis.yaml"
+            node_modules/.bin/graph build --output-dir "$dir/build" ".release-manifests/base-auto-convert/$project.yaml"
+          done
+      - name: Upload compiled subgraphs to Ormi IPFS for import
+        run: |
+          set -euo pipefail
+          for project in beanstalk bean basin; do
+            echo "::group::Upload $project"
+            node_modules/.bin/graph build --ipfs https://api.subgraph.ormilabs.com/ipfs --output-dir "src/subgraphs/$project/build" ".release-manifests/base-auto-convert/$project.yaml" 2>&1 | tee "$RUNNER_TEMP/$project.log"
+            cid=$(grep 'Build completed:' "$RUNNER_TEMP/$project.log" | grep -Eo 'Qm[1-9A-HJ-NP-Za-km-z]{44}' | tail -1)
+            test "${#cid}" -eq 46
+            echo "::endgroup::"
+            echo "$project $cid" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
