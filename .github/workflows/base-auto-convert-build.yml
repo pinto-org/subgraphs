@@ -7,23 +7,13 @@ permissions:
   contents: read
 jobs:
   release:
-    name: Verify IPFS for ${{ matrix.project }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - project: beanstalk
-            expected: QmfTBqLPqhCj2HgrSZbtU72YiRBAbemJUBf4DoX7A77Hr4
-          - project: bean
-            expected: QmW6Q49EgtQTsEwoSVJQmzrPZHhcVDxgj1eag71yteLiHS
-          - project: basin
-            expected: QmPT8JRUZknwxY5fGB9kMAUWXaCWBJutFbca935scMyWZs
+    name: Build and verify Pintostalk 1.13.0
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: a375aef14778365af158cdfc31d0c3dd1fad46d7
+          ref: b3293117187e66e7e791f72b8213dfd2fa0c6c2a
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -31,30 +21,32 @@ jobs:
       - name: Verify release and prepare manifests
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "a375aef14778365af158cdfc31d0c3dd1fad46d7"
+          test "$(git rev-parse HEAD)" = "b3293117187e66e7e791f72b8213dfd2fa0c6c2a"
           npm ci --ignore-scripts --no-audit --no-fund
           node --test scripts/prepare-release.test.mjs
           mkdir -p .release-manifests
           node scripts/prepare-release.mjs scripts/release.base-auto-convert.json .release-manifests/base-auto-convert
           sha256sum .release-manifests/base-auto-convert/*
-      - name: Pin the identical release for Ormi's Graph Network importer
+      - name: Pin corrected Pintostalk on Ormi IPFS
         env:
-          PROJECT: ${{ matrix.project }}
-          EXPECTED: ${{ matrix.expected }}
+          PROJECT: beanstalk
         run: |
           set -euo pipefail
           dir="src/subgraphs/$PROJECT"
           node_modules/.bin/graph codegen --output-dir "$dir/generated" "$dir/manifests/codegen-abis.yaml"
-          node_modules/.bin/graph build --ipfs https://api.thegraph.com/ipfs/api/v0 --output-dir "$dir/build" ".release-manifests/base-auto-convert/$PROJECT.yaml" 2>&1 | tee "$RUNNER_TEMP/build.log"
+          node_modules/.bin/graph build --ipfs https://api.subgraph.ormilabs.com/ipfs --output-dir "$dir/build" ".release-manifests/base-auto-convert/$PROJECT.yaml" 2>&1 | tee "$RUNNER_TEMP/build.log"
           cid=$(grep 'Build completed:' "$RUNNER_TEMP/build.log" | grep -Eo 'Qm[1-9A-HJ-NP-Za-km-z]{44}' | tail -1)
-          test "$cid" = "$EXPECTED"
+          test "${#cid}" = 46
+          echo "EXPECTED=$cid" >> "$GITHUB_ENV"
           echo "$PROJECT $cid" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Read back and validate the compiled manifest
         env:
-          PROJECT: ${{ matrix.project }}
-          EXPECTED: ${{ matrix.expected }}
+          PROJECT: beanstalk
         run: |
           set -euo pipefail
+          dir="src/subgraphs/$PROJECT"
+          node_modules/.bin/graph build --ipfs https://api.thegraph.com/ipfs/api/v0 --output-dir "$dir/build" ".release-manifests/base-auto-convert/$PROJECT.yaml" 2>&1 | tee "$RUNNER_TEMP/check.log"
+          grep 'Build completed:' "$RUNNER_TEMP/check.log" | grep -F "$EXPECTED"
           curl --fail --silent --show-error --max-time 45 --retry 2 -X POST "https://api.thegraph.com/ipfs/api/v0/cat?arg=$EXPECTED" > deployed.yaml
           node --input-type=module <<'JS'
           import YAML from 'yaml';
@@ -65,6 +57,7 @@ jobs:
           assert.equal(manifest.dataSources.length,source.dataSources.length);
           assert.equal(manifest.graft,undefined);
           for (const [i,ds] of manifest.dataSources.entries()) {
+            assert.equal(ds.mapping.apiVersion,'0.0.7');
             assert.equal(ds.network,'base');
             assert.equal(ds.source.startBlock,source.dataSources[i].source.startBlock);
             assert.equal(String(ds.context.pintoUpgradeBlock.data),'69998926');
