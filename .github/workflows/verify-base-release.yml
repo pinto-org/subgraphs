@@ -22,8 +22,7 @@ jobs:
           curl -fsS --max-time 60 -X POST 'https://api.subgraph.ormilabs.com/ipfs/cat?arg=Qma5t3YrguaP1FoghKZs2fMtXuVbpgGThSvR3gqASsZPQW' -o /tmp/previous.yaml
           grep -F 'QmRsP4t2cuP44bttrbUaxusuV7zGFoBaucXs2L9uGSRZfg' /tmp/previous.yaml
       - run: node scripts/base-74696501/prepare.mjs
-      - run: npm run codegen beanstalk
-      - name: Compile and verify Pintostalk on Ormi IPFS
+      - name: Compile and verify the Exchange release on Ormi IPFS
         run: |
-          node_modules/.bin/graph build --output-dir .release-manifests/build-beanstalk .release-manifests/base-74696501/beanstalk.yaml
-          node scripts/base-74696501/package.mjs beanstalk QmdxbMfLtWgsKQJc9T9JegkNAjMUKK4NvsBXuS7jWmPKGT
+          node scripts/base-74696501/bridge.mjs
+          node scripts/base-74696501/package.mjs bridge QmTXQ45wrEkQPjmHJNKRPhbASga3Mp6ziLB7sR8ucoYuUm
