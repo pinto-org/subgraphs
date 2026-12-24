@@ -16,8 +16,14 @@ jobs:
         with:
           node-version: "22.23.0"
       - run: npm ci --ignore-scripts
-      - run: node --test scripts/prepare-release.test.mjs
+      - run: node --test scripts/prepare-release.test.mjs scripts/add-blueprints.test.mjs
       - name: Check the previous manifest on Ormi
         run: |
           curl -fsS --max-time 60 -X POST 'https://api.subgraph.ormilabs.com/ipfs/cat?arg=Qma5t3YrguaP1FoghKZs2fMtXuVbpgGThSvR3gqASsZPQW' -o /tmp/previous.yaml
           grep -F 'QmRsP4t2cuP44bttrbUaxusuV7zGFoBaucXs2L9uGSRZfg' /tmp/previous.yaml
+      - run: node scripts/base-74696501/prepare.mjs
+      - run: npm run codegen beanstalk
+      - name: Compile and verify Pintostalk on Ormi IPFS
+        run: |
+          node_modules/.bin/graph build --output-dir .release-manifests/build-beanstalk .release-manifests/base-74696501/beanstalk.yaml
+          node scripts/base-74696501/package.mjs beanstalk QmdxbMfLtWgsKQJc9T9JegkNAjMUKK4NvsBXuS7jWmPKGT

@@ -104,8 +104,12 @@ export function loadWell(wellAddress: Address): Well {
 }
 
 export function createWellUpgradeHistoryEntry(well: Well, block: ethereum.Block): void {
-  const historyCount = well.upgradeHistory.load().length;
-  const history = new WellUpgradeHistory(well.id.toHexString() + "-" + historyCount.toString());
+  const prefix = well.id.toHexString() + "-";
+  let historyCount = well.upgradeHistory.load().length;
+  // Earlier upgrades in this block may still be pending in the store.
+  // Keep the existing numeric IDs even if a derived relation lags a write.
+  while (WellUpgradeHistory.load(prefix + historyCount.toString()) !== null) historyCount++;
+  const history = new WellUpgradeHistory(prefix + historyCount.toString());
   history.well = well.id;
   history.effectiveBlock = block.number;
   history.effectiveTimestamp = block.timestamp;

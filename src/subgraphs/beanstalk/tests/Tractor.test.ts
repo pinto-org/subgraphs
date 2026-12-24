@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, assert, clearStore, describe, test, log } from "matchstick-as/assembly/index";
 import { Bytes, BigInt, ethereum, Address } from "@graphprotocol/graph-ts";
+import { Farmer, TractorReward } from "../generated/schema";
+import { loadTractorReward, repairPintoReward } from "../src/entities/Tractor";
+import { mockBlock } from "../../../core/tests/event-mocking/Block";
 import { initPintoVersion } from "./entity-mocking/MockVersion";
 import { v } from "../src/utils/constants/Version";
 import { getProtocolToken } from "../../../core/constants/RuntimeConstants";
@@ -96,6 +99,79 @@ describe("Tractor", () => {
     );
     assert.fieldEquals("Tractor", "tractor", "totalPosBeanTips", "13000");
     assert.fieldEquals("Tractor", "tractor", "totalNegBeanTips", "2000");
+  });
+
+  test("a new Blueprint reward resolves both Farmers and preserves existing Farmer properties", () => {
+    const token = getProtocolToken(v(), BI_MAX);
+    const reward = createOperatorRewardEvent(0, ADDR1, ADDR2, token, BigInt.fromI32(-1000));
+    reward.address = Address.fromString("0xfb90d736384f4f8cbcd50a272289d530664a6af7");
+    reward.block.number = BigInt.fromI32(74696501);
+    handleOperatorReward(reward);
+    assert.fieldEquals("Farmer", ADDR1.toHexString(), "creationBlock", "74696501");
+    assert.fieldEquals("Farmer", ADDR2.toHexString(), "creationBlock", "74696501");
+    const farmer = Farmer.load(ADDR1)!;
+    farmer.refereeCount = 3;
+    farmer.save();
+    reward.block.number = BigInt.fromI32(74696502);
+    reward.logIndex = BigInt.fromI32(2);
+    handleOperatorReward(reward);
+    assert.fieldEquals("Farmer", ADDR1.toHexString(), "creationBlock", "74696501");
+    assert.fieldEquals("Farmer", ADDR1.toHexString(), "refereeCount", "3");
+    assert.fieldEquals(
+      "TractorReward",
+      ADDR1.toHexString() + "-0-" + token.toHexString(),
+      "publisherNegAmount",
+      "2000"
+    );
+    assert.fieldEquals("TractorReward", ADDR2.toHexString() + "-0-" + token.toHexString(), "operatorNegAmount", "2000");
+    assert.fieldEquals("Tractor", "tractor", "totalExecutions", "0");
+  });
+
+  test("a publisher receiving their own tip keeps both roles on a single reward row", () => {
+    executeTractor(ADDR1, ADDR1, BigInt.fromI32(100));
+    executeTractor(ADDR1, ADDR1, BigInt.fromI32(-25));
+    executeTractor(ADDR1, ADDR1, ZERO_BI);
+    const id = ADDR1.toHexString() + "-0-" + getProtocolToken(v(), BI_MAX).toHexString();
+    assert.entityCount("Farmer", 1);
+    assert.entityCount("TractorReward", 1);
+    assert.fieldEquals("TractorReward", id, "publisherExecutions", "3");
+    assert.fieldEquals("TractorReward", id, "operatorExecutions", "3");
+    assert.fieldEquals("TractorReward", id, "publisherNegAmount", "25");
+    assert.fieldEquals("TractorReward", id, "operatorPosAmount", "100");
+    assert.fieldEquals("Tractor", "tractor", "totalPosBeanTips", "100");
+    assert.fieldEquals("Tractor", "tractor", "totalNegBeanTips", "25");
+  });
+
+  test("graft restores missing Farmer and merges a split reward exactly once", () => {
+    const token = getProtocolToken(v(), BI_MAX);
+    const id = ADDR1.toHexString() + "-0-" + token.toHexString();
+    const malformedId = ADDR1.toHexString() + "-<\u0014-" + token.toHexString();
+    const row = loadTractorReward(ADDR1, 0, token);
+    row.publisherExecutions = 1;
+    row.publisherPosAmount = BigInt.fromI32(3);
+    row.save();
+    const bad = TractorReward.load(id)!;
+    bad.id = malformedId;
+    bad.publisherExecutions = 2;
+    bad.operatorExecutions = 4;
+    bad.publisherPosAmount = BigInt.fromI32(5);
+    bad.publisherNegAmount = BigInt.fromI32(7);
+    bad.operatorPosAmount = BigInt.fromI32(11);
+    bad.operatorNegAmount = BigInt.fromI32(13);
+    bad.save();
+    const block = mockBlock(BigInt.fromI32(74696501));
+    repairPintoReward(ADDR1, block);
+    repairPintoReward(ADDR1, block);
+    assert.entityCount("TractorReward", 1);
+    assert.entityCount("Tractor", 0);
+    assert.notInStore("TractorReward", malformedId);
+    assert.fieldEquals("Farmer", ADDR1.toHexString(), "creationBlock", "74696501");
+    assert.fieldEquals("TractorReward", id, "publisherExecutions", "3");
+    assert.fieldEquals("TractorReward", id, "operatorExecutions", "4");
+    assert.fieldEquals("TractorReward", id, "publisherPosAmount", "8");
+    assert.fieldEquals("TractorReward", id, "publisherNegAmount", "7");
+    assert.fieldEquals("TractorReward", id, "operatorPosAmount", "11");
+    assert.fieldEquals("TractorReward", id, "operatorNegAmount", "13");
   });
 
   test("Global tractor rewards does not include non-bean tokens", () => {

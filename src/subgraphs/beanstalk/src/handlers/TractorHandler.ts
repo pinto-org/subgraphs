@@ -3,6 +3,7 @@ import { ZERO_BI } from "../../../../core/utils/Decimals";
 import { Tractor } from "../../generated/Beanstalk-ABIs/PintoPI15";
 import { OperatorReward } from "../../generated/Beanstalk-ABIs/TractorHelpers";
 import { takeTractorSnapshots } from "../entities/snapshots/Tractor";
+import { loadFarmer } from "../entities/Beanstalk";
 import { loadTractor, loadTractorReward } from "../entities/Tractor";
 import { v } from "../utils/constants/Version";
 
@@ -15,8 +16,15 @@ export function handleTractor(event: Tractor): void {
 
 export function handleOperatorReward(event: OperatorReward): void {
   const tractor = loadTractor();
+  const sameAccount = event.params.publisher.equals(event.params.operator);
+  loadFarmer(event.params.publisher, event.block);
+  if (!sameAccount) loadFarmer(event.params.operator, event.block);
   const publisherReward = loadTractorReward(event.params.publisher, event.params.rewardType, event.params.token);
-  const operatorReward = loadTractorReward(event.params.operator, event.params.rewardType, event.params.token);
+  // A publisher can direct the tip to their own account. Two separately loaded
+  // copies of that row would overwrite each other's counters on save.
+  const operatorReward = sameAccount
+    ? publisherReward
+    : loadTractorReward(event.params.operator, event.params.rewardType, event.params.token);
 
   publisherReward.publisherExecutions += 1;
   operatorReward.operatorExecutions += 1;
@@ -37,7 +45,7 @@ export function handleOperatorReward(event: OperatorReward): void {
     }
   }
   publisherReward.save();
-  operatorReward.save();
+  if (!sameAccount) operatorReward.save();
 
   takeTractorSnapshots(tractor, event.block);
   tractor.save();

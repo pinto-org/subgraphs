@@ -1,7 +1,32 @@
-import { Address } from "@graphprotocol/graph-ts";
+import { Address, dataSource } from "@graphprotocol/graph-ts";
+import { BoreWell } from "../../generated/Basin-ABIs/Aquifer";
 import * as BeanstalkArb from "../../../../core/constants/raw/BeanstalkArbConstants";
 import * as PintoBase from "../../../../core/constants/raw/PintoBaseConstants";
 import { releaseProxy } from "../../../../core/constants/PintoRelease";
+
+// These four clones were bored and activated in one atomic transaction. A
+// normal bore (even one for the same pair) does not authorize a proxy update.
+export function pumpUpgradeProxy(event: BoreWell): Address | null {
+  const context = dataSource.context();
+  if (
+    !context.isSet("pintoPumpBoredWells") ||
+    !context.isSet("pintoPumpUpgradeBlock") ||
+    !context.isSet("pintoPumpUpgradeTx") ||
+    dataSource.network() != "base" ||
+    !event.address.equals(PintoBase.AQUIFER) ||
+    !event.block.number.equals(context.getBigInt("pintoPumpUpgradeBlock")) ||
+    !event.transaction.hash.equals(context.getBytes("pintoPumpUpgradeTx"))
+  )
+    return null;
+  const entries = context.getString("pintoPumpBoredWells").split(",");
+  for (let i = 0; i < entries.length; i++) {
+    const pair = entries[i].split("=");
+    if (pair.length == 2 && event.params.well.equals(Address.fromString(pair[0]))) {
+      return Address.fromString(pair[1]);
+    }
+  }
+  return null;
+}
 
 // For the upgradeable wells used in Beanstalk 3, the BoreWell event does not indicate the proxy address.
 // A manual mapping is required.
