@@ -40,7 +40,8 @@ jobs:
       - name: Build Subgraph
         run: npm run build beanstalk pinto
   test:
-    runs-on: ubuntu-latest
+    # The pinned Graph CLI supports the Matchstick Linux binary on Ubuntu 22 and 24.
+    runs-on: ubuntu-24.04
     name: Test
     steps:
       - name: Check out source repository
