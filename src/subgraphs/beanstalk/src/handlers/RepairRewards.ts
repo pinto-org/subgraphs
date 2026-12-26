@@ -33,6 +33,6 @@ export function repairRewards(block: ethereum.Block): void {
   for (let i = 0; i < accounts.length; i++) {
     repairPintoReward(Address.fromString(accounts[i]), block);
   }
-  version!.versionNumber = "1.13.2";
+  version!.versionNumber = "1.13.3";
   version!.save();
 }

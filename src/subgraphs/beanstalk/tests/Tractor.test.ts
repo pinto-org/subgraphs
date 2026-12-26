@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, assert, clearStore, describe, test, log } from "matchstick-as/assembly/index";
-import { Bytes, BigInt, ethereum, Address } from "@graphprotocol/graph-ts";
+import { Bytes, BigInt, ethereum, Address, store } from "@graphprotocol/graph-ts";
 import { Farmer, TractorReward } from "../generated/schema";
 import { loadTractorReward, repairPintoReward } from "../src/entities/Tractor";
 import { mockBlock } from "../../../core/tests/event-mocking/Block";
@@ -140,6 +140,27 @@ describe("Tractor", () => {
     assert.fieldEquals("TractorReward", id, "operatorPosAmount", "100");
     assert.fieldEquals("Tractor", "tractor", "totalPosBeanTips", "100");
     assert.fieldEquals("Tractor", "tractor", "totalNegBeanTips", "25");
+  });
+
+  test("a legacy-only operator retains rewards and later tips use the same canonical row", () => {
+    const token = getProtocolToken(v(), BI_MAX);
+    const id = ADDR2.toHexString() + "-0-" + token.toHexString();
+    const legacyId = ADDR2.toHexString() + "-<\u0014-" + token.toHexString();
+    const old = loadTractorReward(ADDR2, 0, token);
+    old.id = legacyId;
+    old.operatorExecutions = 54;
+    old.operatorPosAmount = BigInt.fromI32(366430212);
+    old.save();
+    store.remove("TractorReward", id);
+    repairPintoReward(ADDR2, mockBlock(BigInt.fromI32(74696501)));
+    assert.entityCount("TractorReward", 1);
+    assert.fieldEquals("TractorReward", id, "operatorPosAmount", "366430212");
+    executeTractor(ADDR1, ADDR2, BigInt.fromI32(6000000));
+    assert.notInStore("TractorReward", legacyId);
+    assert.entityCount("TractorReward", 2);
+    assert.fieldEquals("TractorReward", id, "operatorExecutions", "55");
+    assert.fieldEquals("TractorReward", id, "operatorPosAmount", "372430212");
+    assert.stringEquals(loadTractorReward(ADDR2, 1, token).id, ADDR2.toHexString() + "-1-" + token.toHexString());
   });
 
   test("graft restores missing Farmer and merges a split reward exactly once", () => {
