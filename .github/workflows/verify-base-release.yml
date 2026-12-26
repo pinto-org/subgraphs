@@ -2,7 +2,7 @@ name: Verify Base release
 on:
   workflow_dispatch:
   push:
-    branches: [release/base-pump-tractor-74696501]
+    branches: [release/pintostalk-1.13.3]
 permissions:
   contents: read
 jobs:
@@ -20,9 +20,13 @@ jobs:
       - run: node --test scripts/prepare-release.test.mjs scripts/add-blueprints.test.mjs
       - run: node scripts/base-74696501/prepare.mjs
       - run: npm run codegen beanstalk
-      - name: Reproduce the registered Pintostalk and Exchange deployments offline
+      - name: Reproduce Pintostalk 1.13.3 and Exchange 1.3.1 offline
         run: |
           node_modules/.bin/graph build --output-dir .release-manifests/build-beanstalk .release-manifests/base-74696501/beanstalk.yaml
-          node scripts/base-74696501/package.mjs beanstalk | grep -F "deployment QmdxbMfLtWgsKQJc9T9JegkNAjMUKK4NvsBXuS7jWmPKGT"
+          node scripts/base-74696501/package.mjs beanstalk | grep -F "deployment QmSxHEe9rbJ3iXJrXwFvm23ZFj1TxQXaSaV3cXdwHTQANA"
           node scripts/base-74696501/bridge.mjs
           node scripts/base-74696501/package.mjs bridge | grep -F "deployment QmTXQ45wrEkQPjmHJNKRPhbASga3Mp6ziLB7sR8ucoYuUm"
+
+      - name: Pin and read back the verified Pintostalk build on Ormi IPFS
+        if: github.event_name == 'push' && github.ref == 'refs/heads/release/pintostalk-1.13.3'
+        run: node scripts/base-74696501/package.mjs beanstalk QmSxHEe9rbJ3iXJrXwFvm23ZFj1TxQXaSaV3cXdwHTQANA
