@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'scripts/prepare-pintostalk-replay*.mjs'
+      - 'scripts/check-pintostalk-history*.mjs'
       - '.github/workflows/pintostalk-replay.yaml'
 
 permissions:
@@ -23,7 +24,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Test and generate a fresh Pintostalk manifest
         run: |
-          node --test scripts/prepare-release.test.mjs scripts/add-blueprints.test.mjs scripts/prepare-pintostalk-replay.test.mjs
+          node --test scripts/prepare-release.test.mjs scripts/add-blueprints.test.mjs scripts/prepare-pintostalk-replay.test.mjs scripts/check-pintostalk-history.test.mjs
           mkdir -p .release-manifests
           node scripts/prepare-pintostalk-replay.mjs .release-manifests/replay-check
       - name: Compile the replay without indexing or publishing
