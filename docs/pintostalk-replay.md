@@ -8,7 +8,7 @@ Use a clean checkout with Node 22 and a fresh output directory.
 
 ```sh
 npm ci --ignore-scripts
-node --test scripts/prepare-release.test.mjs scripts/add-blueprints.test.mjs scripts/prepare-pintostalk-replay.test.mjs
+node --test scripts/prepare-release.test.mjs scripts/add-blueprints.test.mjs scripts/prepare-pintostalk-replay.test.mjs scripts/check-pintostalk-history.test.mjs
 mkdir -p .release-manifests
 node scripts/prepare-pintostalk-replay.mjs .release-manifests/replay-13974
 npm run codegen beanstalk
@@ -28,3 +28,21 @@ Run a separately approved historical replay against a Base source with complete 
 3. Compare the opening market cap with the Sunrise price times opening PINTO supply in human units. Compare Pod Rate with unharvestable Pods divided by PINTO supply immediately before Sunrise. Later mints, burns and Sows can change closing balances. Repeat these checks on recent complete Seasons and inspect the intervening history for gaps.
 4. At blocks 74,696,500, 74,696,501 and 75,630,781 reconcile Tractor balances by account, reward type and token against the receipts. Confirm the seven new Blueprint emitters, canonical keys and Farmer relations. A full replay creates Farmers at their original events. The old migration's malformed pre-repair IDs and Farmer creation blocks are specific to the graft, so a fresh build needs separate acceptance evidence. Investigate any difference in reward totals, including publisher and operator being the same account.
 5. Keep this diagnostic build isolated. Any production release needs its own verified release ID and deployment CID, replay-specific reward checks, a separate routing review, healthy indexing, two advancing samples within 50 blocks of Base head and a recent Sunrise. Recheck public routes after restart before retiring the fallback.
+
+## Check a running replay
+
+Use an approved isolated deployment. Supply its HTTPS query endpoint in `PINTO_REPLAY_URL`, a separate Pinto token index in `PINTO_TOKEN_INDEX_URL`, and a Base archive endpoint in `BASE_RPC_URL`. Set `REPLAY_CID` to the expected deployment CID from the independent build or provider record. Keep the endpoints private.
+
+As soon as the replay passes block 47,808,826, check the two adjacent Season and Field records against PINTO supply and the contract's Max Temperature. This also verifies the incentive, Temperature change, market cap and opening Pod Rate. A failure identifies a checkpoint to investigate against the receipt in step 1.
+
+```sh
+node scripts/check-pintostalk-history.mjs sunrise "$REPLAY_CID"
+```
+
+After the replay has passed Season 13,976, compare the recorded supply for **every Season** from 13,973 through the last complete Season. The check reads in pages of 500 at a single closing block, verifies consecutive Season and Field records, and compares closing Max Temperature to the contract. It fails on deployment drift or missing data. Repeat once the replay catches up.
+
+```sh
+node scripts/check-pintostalk-history.mjs history "$REPLAY_CID"
+```
+
+Both commands issue read-only queries. They do not start indexing or approve a cutover. A passing comparison covers only the reported range. The receipt, reward, recent Pod Rate, freshness and public routing checks above remain separate.
