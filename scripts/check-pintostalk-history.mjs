@@ -15,6 +15,101 @@ function scaled(value, places) {
   return BigInt(whole + frac.padEnd(places, "0"));
 }
 
+const transfer = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+const incentivization = "0xbb4f656853bc420ad6e4321622c07eefb4ed40e3f91b35553ce14a6dff4c0981";
+const internalBalance = "0x18e1ea4139e68413d7d08aa752e71568e36b2c5bf940893314c2c5b01eaa0c42";
+const indexedDiamond = "0x" + "0".repeat(24) + diamond.slice(2);
+const indexedPinto = "0x" + "0".repeat(24) + pinto.slice(2);
+const zero = "0x" + "0".repeat(64);
+const word = (s) => typeof s === "string" && /^0x[0-9a-f]{64}$/.test(s);
+const account = (s) => typeof s === "string" && /^0x0{24}[0-9a-f]{40}$/.test(s);
+const quantity = (s) => typeof s === "string" && /^0x(?:0|[1-9a-f][0-9a-f]*)$/.test(s);
+
+// The incentive fixes market cap before any later transfers, even within
+// the same transaction. Count all supply changes against both archive reads.
+function supplyAtIncentive(logs, height, prior, end, incentive) {
+  assert.ok(Array.isArray(logs) && logs.length, "Missing Sunrise logs");
+  let net = 0n;
+  let after = 0n;
+  let priced = false;
+  const mints = new Map();
+  const credits = new Map();
+  const transactions = new Set();
+  let lastLog = -1n;
+  let lastTx = -1n;
+  let hash;
+  for (const log of logs) {
+    assert.ok(
+      log.removed === false &&
+        log.blockNumber === height &&
+        word(log.blockHash) &&
+        log.blockHash !== zero &&
+        log.blockHash === logs[0].blockHash &&
+        word(log.transactionHash) &&
+        log.transactionHash !== zero &&
+        quantity(log.logIndex) &&
+        quantity(log.transactionIndex) &&
+        Array.isArray(log.topics) &&
+        word(log.data),
+      "Malformed or inconsistent Sunrise log"
+    );
+    const index = BigInt(log.logIndex);
+    const tx = BigInt(log.transactionIndex);
+    assert.ok(index > lastLog && tx >= lastTx, "Unordered Sunrise logs");
+    if (tx !== lastTx) {
+      assert.ok(!transactions.has(log.transactionHash), "Repeated Sunrise transaction");
+      hash = log.transactionHash;
+      transactions.add(hash);
+      mints.clear();
+      credits.clear();
+    }
+    assert.equal(log.transactionHash, hash, "Inconsistent Sunrise transaction");
+    lastLog = index;
+    lastTx = tx;
+
+    const [topic, from, to] = log.topics;
+    const amount = BigInt(log.data);
+    if (log.address === diamond && topic === internalBalance) {
+      // Internal rewards first mint to the diamond, then credit the beneficiary.
+      assert.ok(log.topics.length === 3 && account(from) && account(to), "Malformed internal credit");
+      if (to === indexedPinto && BigInt.asIntN(256, amount) === incentive) {
+        // Only mints already observed in this transaction can fund this credit.
+        credits.set(from, (credits.get(from) ?? 0) + (mints.get(indexedDiamond) ?? 0));
+      }
+    } else if (log.address === diamond) {
+      assert.ok(
+        !priced &&
+          topic === incentivization &&
+          log.topics.length === 2 &&
+          account(from) &&
+          from !== zero &&
+          amount === incentive,
+        "Wrong or duplicate Incentivization"
+      );
+      assert.equal((mints.get(from) ?? 0) + (credits.get(from) ?? 0), 1, "Expected one matching incentive mint");
+      priced = true;
+    } else {
+      assert.ok(
+        log.address === pinto &&
+          topic === transfer &&
+          log.topics.length === 3 &&
+          account(from) &&
+          account(to) &&
+          !(from === zero && to === zero),
+        "Invalid PINTO transfer"
+      );
+      if (from === zero && amount === incentive) mints.set(to, (mints.get(to) ?? 0) + 1);
+      const change = from === zero ? amount : to === zero ? -amount : 0n;
+      net += change;
+      assert.ok(prior + net >= 0n, "Negative PINTO supply");
+      if (priced) after += change;
+    }
+  }
+  assert.ok(priced, "Missing Incentivization");
+  assert.equal(prior + net, end, "Sunrise logs disagree with Base supply");
+  return end - after;
+}
+
 export async function checkHistory({ candidate, token, rpc, cid }, mode, request = fetch) {
   assert.ok(["sunrise", "history"].includes(mode) && cidPattern.test(cid), "Expected mode and a pinned deployment CID");
   for (const endpoint of [candidate, token, rpc]) {
@@ -167,8 +262,7 @@ export async function checkHistory({ candidate, token, rpc, cid }, mode, request
     await read(diamond, "0x7907091f", block),
     "Closing Temperature differs from Base"
   );
-  // Market cap is fixed by the incentive handler. A later burn can change
-  // the closing supply, so compare at the exact newest Sunrise block.
+  // Reconcile both sides of the latest Sunrise block with Base.
   const start = block + 1;
   const {
     seasons: [recent],
@@ -176,11 +270,28 @@ export async function checkHistory({ candidate, token, rpc, cid }, mode, request
   } = await page(through + 1, through + 1, start);
   assert.equal(recent.sunriseBlock, String(start), "Latest Sunrise changed");
   const recentPrice = scaled(recent.price, 6);
-  assert.ok(
-    recentPrice > 0n && recentPrice * BigInt(recent.beans) === scaled(recent.marketCap, 12),
-    "Wrong recent market cap"
-  );
-  assert.equal(BigInt(recent.beans), await read(pinto, "0x18160ddd", start), "Wrong recent opening supply");
+  const cap = scaled(recent.marketCap, 12);
+  const incentive = scaled(recent.incentiveBeans, 0);
+  assert.ok(recentPrice > 0n && incentive > 0n, "Missing recent price or incentive");
+  const priorSupply = await read(pinto, "0x18160ddd", block);
+  const endSupply = await read(pinto, "0x18160ddd", start);
+  assert.equal(priorSupply, BigInt(lastSeason.beans), "Wrong prior closing supply");
+  assert.equal(endSupply, BigInt(recent.beans), "Wrong recent block-end supply");
+  let pricedSupply = endSupply;
+  if (endSupply !== priorSupply + incentive || recentPrice * endSupply !== cap) {
+    const height = "0x" + start.toString(16);
+    const params = [
+      {
+        fromBlock: height,
+        toBlock: height,
+        address: [pinto, diamond],
+        topics: [[transfer, incentivization, internalBalance]]
+      }
+    ];
+    const { result } = await post(rpc, { jsonrpc: "2.0", id: 1, method: "eth_getLogs", params });
+    pricedSupply = supplyAtIncentive(result, height, priorSupply, endSupply, incentive);
+  }
+  assert.equal(recentPrice * pricedSupply, cap, "Wrong recent market cap");
   assert.equal(
     scaled(recentField.temperature, 6),
     await read(diamond, "0x7907091f", start),
