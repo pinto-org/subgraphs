@@ -6,6 +6,10 @@ on:
     paths:
       - "src/subgraphs/beanstalk/**"
       - "src/core/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/ci.beanstalk.yaml"
 
 jobs:
   compile:
