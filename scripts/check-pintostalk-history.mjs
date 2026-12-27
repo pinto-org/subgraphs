@@ -127,24 +127,70 @@ export async function checkHistory({ candidate, token, rpc, cid }, mode, request
       through < 100000,
     "Replay has not passed the recovery window"
   );
+  let lastSeason;
   let lastField;
   let previousBlock = 0;
   for (let first = 13973; first <= through; first += 500) {
     const data = await page(first, Math.min(first + 499, through), block);
-    for (const row of data.seasons) {
+    for (const [i, row] of data.seasons.entries()) {
       const height = Number(row.sunriseBlock);
       assert.ok(
         Number.isSafeInteger(height) && height > previousBlock && height <= block,
         "Invalid Sunrise block for Season " + row.season
       );
+      const field = data.fields[i];
+      if (lastField) {
+        // The preceding close remains the denominator even across pagination boundaries.
+        const ratio = Number(lastField.unharvestablePods) / Number(lastSeason.beans);
+        assert.ok(
+          /^\d+$/.test(lastField.unharvestablePods) &&
+            /^\d+(\.\d+)?$/.test(field.podRate) &&
+            Math.abs(Number(field.podRate) - ratio) < 1e-12,
+          "Pod Rate mismatch in Season " + row.season
+        );
+        const delta = field.deltaTemperature;
+        assert.ok(typeof delta === "string", "Missing Temperature change");
+        const signed = delta.startsWith("-") ? -scaled(delta.slice(1), 6) : scaled(delta, 6);
+        assert.equal(
+          scaled(field.temperature, 6) - scaled(lastField.temperature, 6),
+          signed,
+          "Temperature mismatch in Season " + row.season
+        );
+      }
       previousBlock = height;
+      lastSeason = row;
+      lastField = field;
     }
-    lastField = data.fields.at(-1);
   }
   assert.equal(
     scaled(lastField.temperature, 6),
     await read(diamond, "0x7907091f", block),
     "Closing Temperature differs from Base"
+  );
+  // Market cap is fixed by the incentive handler. A later burn can change
+  // the closing supply, so compare at the exact newest Sunrise block.
+  const start = block + 1;
+  const {
+    seasons: [recent],
+    fields: [recentField]
+  } = await page(through + 1, through + 1, start);
+  assert.equal(recent.sunriseBlock, String(start), "Latest Sunrise changed");
+  const recentPrice = scaled(recent.price, 6);
+  assert.ok(
+    recentPrice > 0n && recentPrice * BigInt(recent.beans) === scaled(recent.marketCap, 12),
+    "Wrong recent market cap"
+  );
+  assert.equal(BigInt(recent.beans), await read(pinto, "0x18160ddd", start), "Wrong recent opening supply");
+  assert.equal(
+    scaled(recentField.temperature, 6),
+    await read(diamond, "0x7907091f", start),
+    "Wrong recent opening Temperature"
+  );
+  assert.ok(
+    /^\d+$/.test(lastField.unharvestablePods) &&
+      /^\d+(\.\d+)?$/.test(recentField.podRate) &&
+      Math.abs(Number(recentField.podRate) - Number(lastField.unharvestablePods) / Number(lastSeason.beans)) < 1e-12,
+    "Wrong recent opening Pod Rate"
   );
   return { through, block };
 }

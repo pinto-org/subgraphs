@@ -1,10 +1,16 @@
 name: Check Pintostalk replay
 
 on:
+  push:
+    branches: [release/pintostalk-1.13.4]
   pull_request:
     paths:
-      - 'scripts/prepare-pintostalk-replay*.mjs'
-      - 'scripts/check-pintostalk-history*.mjs'
+      - 'scripts/*pintostalk*.mjs'
+      - 'scripts/check-replay-rewards*.mjs'
+      - 'scripts/pintostalk-reward-evidence.json'
+      - 'scripts/ipfs-package.mjs'
+      - 'scripts/base-74696501/package.mjs'
+      - 'src/subgraphs/beanstalk/src/handlers/PintoReplay.ts'
       - '.github/workflows/pintostalk-replay.yaml'
 
 permissions:
@@ -13,7 +19,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,10 +30,14 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Test and generate a fresh Pintostalk manifest
         run: |
-          node --test scripts/prepare-release.test.mjs scripts/add-blueprints.test.mjs scripts/prepare-pintostalk-replay.test.mjs scripts/check-pintostalk-history.test.mjs
+          node --test scripts/*.test.mjs
           mkdir -p .release-manifests
-          node scripts/prepare-pintostalk-replay.mjs .release-manifests/replay-check
+          node scripts/prepare-pintostalk-1.13.4.mjs .release-manifests/replay-check
       - name: Compile the replay without indexing or publishing
         run: |
           npm run codegen beanstalk
-          node_modules/.bin/graph build --output-dir .release-manifests/build-replay .release-manifests/replay-check/pintostalk-replay.yaml
+          node_modules/.bin/graph build --output-dir .release-manifests/build-pintostalk-1.13.4 .release-manifests/replay-check/pintostalk-1.13.4.yaml
+          node scripts/package-pintostalk-1.13.4.mjs | grep -F 'deployment QmSsyYxM9nJi5wsQM21Ej6AWGpb4oLY1dhxNgF5GSrLnwC'
+      - name: Pin and verify the approved build on Ormi IPFS
+        if: github.event_name == 'push' && github.ref == 'refs/heads/release/pintostalk-1.13.4'
+        run: node scripts/pin-pintostalk-1.13.4.mjs QmSsyYxM9nJi5wsQM21Ej6AWGpb4oLY1dhxNgF5GSrLnwC
