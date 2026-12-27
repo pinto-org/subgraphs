@@ -2,6 +2,39 @@
 
 The [Season 13,974 Sunrise](https://basescan.org/tx/0xb4273889f50503b09e15625f9ee641adaed413c16e7c4e15cd30db3d3c2c4847#eventlog) occurred in Base block 47,808,826. The public Pintostalk history skipped that Season. The 1.13.3 manifest grafts from block 74,696,500, so a gap in the base deployment would survive that migration. The root cause of the skipped block is unknown.
 
+## Build the 1.13.4 candidate
+
+Use a clean checkout with Node 22.23.0. The 1.13.4 manifest starts at launch, filters the inputs at the original upgrade blocks and records its own version. It has no graft or one-time reward repair. Its read-only check at 47,808,827 stops indexing if the preceding Sunrise, supply, mint or Temperature history is incorrect.
+
+```sh
+npm ci --ignore-scripts
+node --test scripts/*.test.mjs
+mkdir -p .release-manifests
+node scripts/prepare-pintostalk-1.13.4.mjs .release-manifests/replay-check
+npm run codegen beanstalk
+node_modules/.bin/graph build --output-dir .release-manifests/build-pintostalk-1.13.4 .release-manifests/replay-check/pintostalk-1.13.4.yaml
+node scripts/package-pintostalk-1.13.4.mjs
+```
+
+The expected CID is `QmSsyYxM9nJi5wsQM21Ej6AWGpb4oLY1dhxNgF5GSrLnwC`. Stop on a different CID. The pull-request workflow only compiles, tests and compares the build. A push of the reviewed commit to `release/pintostalk-1.13.4` also pins the package to Ormi IPFS and reads every file back. This does not register a subgraph. Confirm workspace access and billing before starting an isolated Base index. Keep the fallback in service.
+
+## Check the reward history
+
+Set `PINTO_PARENT_URL` to the existing Pintostalk Fast 1.13.1 endpoint, `PINTO_REPLAY_URL` to the candidate, and `BASE_RPC_URL` to a Base endpoint with historical receipts. Keep the parent available for these checks. Use the CID above as `REPLAY_CID`. Run the following command after block 75,630,781 and again through the public route after cutover.
+
+```sh
+node scripts/check-replay-rewards.mjs "$REPLAY_CID"
+```
+
+The [16 receipt references](../scripts/pintostalk-reward-evidence.json) identify eight self-tips and eight later payments. At each self-tip the old index saved only the operator side. The check confirms that delta against the blocks on either side of the event. It adjusts only the expected publisher balances for those five accounts. The replay derives both sides from the original events.
+
+| Base block | Accounts | Publisher and operator executions per side | Positive PINTO per side |
+| --- | ---: | ---: | ---: |
+| 74,696,500 and 74,696,501 | 64 | 2,468 | 1,335.251128 |
+| 75,630,781 | 65 | 2,476 | 1,383.251128 |
+
+The validator checks each account across all six counters and requires canonical IDs and all 15 missing Farmer relationships. Only the legacy source has 65 rows at the first checkpoint. The last checkpoint includes one new operator. An aggregate match alone is insufficient.
+
 ## Prepare a diagnostic build
 
 Use a clean checkout with Node 22 and a fresh output directory.
@@ -39,10 +72,10 @@ As soon as the replay passes block 47,808,826, check the two adjacent Season and
 node scripts/check-pintostalk-history.mjs sunrise "$REPLAY_CID"
 ```
 
-After the replay has passed Season 13,976, compare the recorded supply for **every Season** from 13,973 through the last complete Season. The check reads in pages of 500 at a single closing block, verifies consecutive Season and Field records, and compares closing Max Temperature to the contract. It fails on deployment drift or missing data. Repeat once the replay catches up.
+After the replay has passed Season 13,976, compare the recorded supply for **every Season** from 13,973 through the last complete Season. It reads in pages of 500 at a common close and checks consecutive Season and Field records, Temperature changes and Pod Rate against each previous close. It verifies closing Max Temperature against Base. At the latest Sunrise it checks opening supply, market cap, Temperature and Pod Rate again. It fails on deployment drift or missing data. Repeat once the replay catches up.
 
 ```sh
 node scripts/check-pintostalk-history.mjs history "$REPLAY_CID"
 ```
 
-Both commands issue read-only queries. They do not start indexing or approve a cutover. A passing comparison covers only the reported range. The receipt, reward, recent Pod Rate, freshness and public routing checks above remain separate.
+Both commands issue read-only queries. They do not start indexing or approve a cutover. A passing comparison covers only the reported range. The receipt, reward, freshness and public routing checks above remain separate.

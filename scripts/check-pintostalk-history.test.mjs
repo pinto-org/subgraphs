@@ -11,12 +11,12 @@ const options = {
   cid
 };
 function fixture() {
-  const history = Array.from({ length: 502 }, (_, i) => ({
+  const history = Array.from({ length: 503 }, (_, i) => ({
     season: 13973 + i,
-    sunriseBlock: String(sunrise + (i - 1) * 1800),
+    sunriseBlock: String(i === 502 ? 59999901 : sunrise + (i - 1) * 1800),
     beans: String(10000000 + i * 1000000),
     price: "0.05",
-    marketCap: "0.55",
+    marketCap: i === 502 ? "25.6" : "0.55",
     incentiveBeans: "7316018"
   }));
   const fields = history.map(({ season }, i) => ({
@@ -36,7 +36,16 @@ function fixture() {
     if (url === options.rpc) {
       if (payload.method === "eth_chainId") return response({ result: "0x2105" });
       const [call, block] = payload.params;
-      const raw = call.data === "0x18160ddd" ? 11000000 : Number(block) === sunrise ? 100500000 : 350500000;
+      const raw =
+        call.data === "0x18160ddd"
+          ? Number(block) === sunrise
+            ? 11000000
+            : 512000000
+          : Number(block) === sunrise
+            ? 100500000
+            : Number(block) === 59999901
+              ? 351000000
+              : 350500000;
       return response({ result: "0x" + raw.toString(16).padStart(64, "0") });
     }
     const query = payload.query;
@@ -95,6 +104,11 @@ for (const [label, corrupt] of [
   ["missing later Field", (f) => f.fields.splice(200, 1)],
   ["later supply reset", (f) => (f.history[300].beans = "17561259")],
   ["post-pagination divergence", (f) => (f.token[500].beanHourlySnapshot.supply = "1")],
+  ["wrong cross-page Pod Rate", (f) => (f.fields[500].podRate = "42")],
+  ["missing earlier Temperature delta", (f) => (f.fields[144].deltaTemperature = "0")],
+  ["wrong recent market cap", (f) => (f.history[502].marketCap = "1.1")],
+  ["wrong recent opening Temperature", (f) => (f.fields[502].temperature = "99")],
+  ["wrong recent opening Pod Rate", (f) => (f.fields[502].podRate = "99")],
   ["wrong recent Temperature", (f) => (f.fields[501].temperature = "350")]
 ])
   test("rejects " + label, async () => {
@@ -130,4 +144,12 @@ test("rejects deployment changes, unavailable RPC and provider errors", async ()
     };
     await assert.rejects(checkHistory(options, "history", changed));
   }
+});
+
+test("accepts signed Temperature changes across a page boundary", async () => {
+  const f = fixture();
+  f.fields[500].temperature = "349";
+  f.fields[500].deltaTemperature = "-0.5";
+  f.fields[501].deltaTemperature = "1.5";
+  await checkHistory(options, "history", f.request);
 });
