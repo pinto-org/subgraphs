@@ -28,10 +28,10 @@ node scripts/check-replay-rewards.mjs "$REPLAY_CID"
 
 The [16 receipt references](../scripts/pintostalk-reward-evidence.json) identify eight self-tips and eight later payments. At each self-tip the old index saved only the operator side. The check confirms that delta against the blocks on either side of the event. It adjusts only the expected publisher balances for those five accounts. The replay derives both sides from the original events.
 
-| Base block | Accounts | Publisher and operator executions per side | Positive PINTO per side |
-| --- | ---: | ---: | ---: |
-| 74,696,500 and 74,696,501 | 64 | 2,468 | 1,335.251128 |
-| 75,630,781 | 65 | 2,476 | 1,383.251128 |
+| Base block                | Accounts | Publisher and operator executions per side | Positive PINTO per side |
+| ------------------------- | -------: | -----------------------------------------: | ----------------------: |
+| 74,696,500 and 74,696,501 |       64 |                                      2,468 |            1,335.251128 |
+| 75,630,781                |       65 |                                      2,476 |            1,383.251128 |
 
 The validator checks each account across all six counters and requires canonical IDs and all 15 missing Farmer relationships. Only the legacy source has 65 rows at the first checkpoint. The last checkpoint includes one new operator. An aggregate match alone is insufficient.
 
@@ -77,5 +77,7 @@ After the replay has passed Season 13,976, compare the recorded supply for **eve
 ```sh
 node scripts/check-pintostalk-history.mjs history "$REPLAY_CID"
 ```
+
+The market cap uses supply when the Incentivization handler runs. If the incentive alone does not reconcile the supply change or the block-end supply gives a different market cap, the validator reads PINTO transfers and Pinto incentive and internal credit events for that block. It requires a matching mint and checks both block boundaries against Base. For example, [Season 18,395](https://basescan.org/tx/0xf3b1c56eb0f175fc6c888212399dfcfc3499a7df33bcc624e2f838b48d1d4e34#eventlog) recorded the cap at log 112 before a burn at log 162. Use a Base archive endpoint supporting historical contract calls and single-block log queries.
 
 Both commands issue read-only queries. They do not start indexing or approve a cutover. A passing comparison covers only the reported range. The receipt, reward, freshness and public routing checks above remain separate.
